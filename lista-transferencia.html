@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Lista de transferência 30 → 20</title>
+<style>
+/* Pagina fixa de impressao. Nao guarda dados: a lista chega no endereco, depois do #, gerada pelo painel do Power BI. */
+*{box-sizing:border-box}
+body{margin:0;background:#fff;color:#111;font:13px/1.35 Calibri,"Segoe UI",Arial,sans-serif}
+.wrap{max-width:1120px;margin:0 auto;padding:16px 20px}
+.bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px;padding:10px 12px;background:#eef4f3;border:1px solid #c9d8d5;border-radius:8px}
+.bar button{font:600 14px "Segoe UI",Arial,sans-serif;padding:8px 16px;border-radius:6px;border:1px solid #007E72;background:#007E72;color:#fff;cursor:pointer}
+.bar span{color:#3e5552;font-size:12.5px}
+.hd{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;border-bottom:2px solid #111;padding-bottom:6px;margin-bottom:6px}
+.hd h1{margin:0;font-size:20px}
+.hd .sub{font-size:11.5px;color:#333}
+.hd .meta{font-size:11.5px;text-align:right;white-space:nowrap}
+table{width:100%;border-collapse:collapse}
+th{text-align:left;font-size:10.5px;text-transform:uppercase;letter-spacing:.05em;border-bottom:1.5px solid #111;padding:5px 6px}
+td{padding:6px;border-bottom:1px solid #999;vertical-align:top}
+td.n{text-align:right;white-space:nowrap}
+td.loc{font-weight:800;font-size:15px;white-space:nowrap}
+td.loc small{display:block;font-size:9.5px;font-weight:600;color:#666}
+.box{display:inline-block;width:15px;height:15px;border:1.5px solid #111;border-radius:2px}
+tr.grp td{background:#e3e3e3;font-weight:700;font-size:11.5px;letter-spacing:.04em;padding:3px 6px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.sem{color:#b42318}
+.ft{margin-top:16px;font-size:12px}
+.err{padding:40px 10px;text-align:center;color:#555;font-size:15px}
+@page{size:A4 landscape;margin:9mm}
+@media print{.bar{display:none}.wrap{padding:0;max-width:none}tr{page-break-inside:avoid}thead{display:table-header-group}}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"><div class="err">Carregando…</div></div>
+<script>
+(function(){
+  var app=document.getElementById('app');
+  function es(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
+  function nfmt(v){var n=Number(v);return isFinite(n)?n.toLocaleString('pt-BR',{maximumFractionDigits:3}):es(v);}
+  var d=null;
+  try{
+    var h=location.hash.slice(1).replace(/-/g,'+').replace(/_/g,'/');
+    while(h.length%4)h+='=';
+    d=JSON.parse(decodeURIComponent(escape(atob(h))));
+  }catch(e){d=null;}
+  if(!d||!d.r||!d.r.length){
+    app.innerHTML='<div class="err">Nenhuma lista recebida.<br>Abra esta página pelo botão <b>Abrir para imprimir</b> no painel Lista de transferência do Power BI.</div>';
+    return;
+  }
+  /* d = {g: data dos dados, n: NFs, r: [[grupo, guardar, origem, cr, descricao, un, qtd, nf, fornecedor]]} */
+  var now=new Date(),hoje=('0'+now.getDate()).slice(-2)+'/'+('0'+(now.getMonth()+1)).slice(-2)+'/'+now.getFullYear()+' '+('0'+now.getHours()).slice(-2)+':'+('0'+now.getMinutes()).slice(-2);
+  var h='<div class="bar"><button id="prt">Imprimir</button><span>A janela de impressão abre sozinha. Se não abrir, clique em Imprimir ou tecle Ctrl+P.</span></div>';
+  h+='<div class="hd"><div><h1>Lista de transferência 30 → 20</h1><div class="sub">NF '+es(d.n)+' · '+d.r.length+' ite'+(d.r.length===1?'m':'ns')+'</div></div><div class="meta">Dados do Mega de '+es(d.g)+'<br>Impresso em '+hoje+'</div></div>';
+  h+='<table><thead><tr><th style="width:34px">OK</th><th>Guardar em</th><th>CR</th><th>Descrição</th><th>Un</th><th style="text-align:right">Qtd</th><th>NF</th><th>Fornecedor</th></tr></thead><tbody>';
+  var gp=null;
+  d.r.forEach(function(x){
+    if(x[0]!==gp){h+='<tr class="grp"><td colspan="8">'+es(x[0])+'</td></tr>';gp=x[0];}
+    var sem=!x[1]||x[1]==='SEM LOCAL';
+    h+='<tr><td><span class="box"></span></td><td class="loc'+(sem?' sem':'')+'">'+es(x[1]||'SEM LOCAL')+(x[2]?'<small>'+es(x[2])+'</small>':'')+'</td><td><b>'+es(x[3])+'</b></td><td>'+es(x[4])+'</td><td>'+es(x[5])+'</td><td class="n">'+nfmt(x[6])+'</td><td>'+es(x[7])+'</td><td>'+es(x[8])+'</td></tr>';
+  });
+  h+='</tbody></table><div class="ft">Conferente: ______________________________ &nbsp; Data: ____/____/______ &nbsp; Visto almox 20: ______________________</div>';
+  app.innerHTML=h;
+  document.getElementById('prt').onclick=function(){window.print();};
+  setTimeout(function(){try{window.print();}catch(e){}},400);
+})();
+</script>
+</body>
+</html>
