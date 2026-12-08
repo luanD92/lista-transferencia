@@ -39,14 +39,20 @@ tr.grp td{background:#e3e3e3;font-weight:700;font-size:11.5px;letter-spacing:.04
   var app=document.getElementById('app');
   function es(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
   function nfmt(v){var n=Number(v);return isFinite(n)?n.toLocaleString('pt-BR',{maximumFractionDigits:3}):es(v);}
-  var d=null;
+  var d=null,raw=location.hash.slice(1);
   try{
-    var h=location.hash.slice(1).replace(/-/g,'+').replace(/_/g,'/');
-    while(h.length%4)h+='=';
-    d=JSON.parse(decodeURIComponent(escape(atob(h))));
+    if(raw.indexOf('t2=')===0){
+      /* formato do botao nativo do Power BI: t2=data*NFs~grupo*guardar*origem*cr*descricao*un*qtd*nf*fornecedor~... */
+      var t=decodeURIComponent(raw.slice(3)).split('~'),hd=t[0].split('*');
+      d={g:hd[0],n:hd[1],r:t.slice(1).filter(function(x){return x;}).map(function(x){return x.split('*');})};
+    }else{
+      var h=raw.replace(/-/g,'+').replace(/_/g,'/');
+      while(h.length%4)h+='=';
+      d=JSON.parse(decodeURIComponent(escape(atob(h))));
+    }
   }catch(e){d=null;}
   if(!d||!d.r||!d.r.length){
-    app.innerHTML='<div class="err">Nenhuma lista recebida.<br>Abra esta página pelo botão <b>Abrir para imprimir</b> no painel Lista de transferência do Power BI.</div>';
+    app.innerHTML='<div class="err">Nenhuma lista recebida.<br>Abra esta página pelo botão <b>Imprimir lista</b> no relatório do Power BI, depois de escolher as notas.</div>';
     return;
   }
   /* d = {g: data dos dados, n: NFs, r: [[grupo, guardar, origem, cr, descricao, un, qtd, nf, fornecedor]]} */
