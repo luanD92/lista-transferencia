@@ -17,7 +17,9 @@ body{margin:0;background:#fff;color:#111;font:13px/1.35 Calibri,"Segoe UI",Arial
 .hd h1{margin:0;font-size:20px}
 .hd .sub{font-size:11.5px;color:#333}
 .hd .meta{font-size:11.5px;text-align:right;white-space:nowrap}
-table{width:100%;border-collapse:collapse}
+table{width:100%;border-collapse:collapse;table-layout:fixed}
+th:nth-child(1){width:34px}th:nth-child(2){width:19%}th:nth-child(3){width:9%}th:nth-child(5){width:5%}th:nth-child(6){width:7%}th:nth-child(7){width:8%}th:nth-child(8){width:22%}
+td{overflow-wrap:anywhere}td.loc{white-space:normal}
 th{text-align:left;font-size:10.5px;text-transform:uppercase;letter-spacing:.05em;border-bottom:1.5px solid #111;padding:5px 6px}
 td{padding:6px;border-bottom:1px solid #999;vertical-align:top}
 td.n{text-align:right;white-space:nowrap}
@@ -28,8 +30,14 @@ tr.grp td{background:#e3e3e3;font-weight:700;font-size:11.5px;letter-spacing:.04
 .sem{color:#b42318}
 .ft{margin-top:16px;font-size:12px}
 .err{padding:40px 10px;text-align:center;color:#555;font-size:15px}
+.lb{font:600 11px 'Segoe UI',Arial,sans-serif;text-transform:uppercase;letter-spacing:.06em;color:#3e5552;margin-left:6px}
+.seg{display:inline-flex;border:1px solid #9fb8b4;border-radius:6px;overflow:hidden}
+.bar .seg button{background:#fff;color:#17262a;border:0;border-radius:0;padding:7px 12px;font-weight:600}
+.bar .seg button.on{background:#17262a;color:#fff}
+.ck{font-size:12.5px;display:flex;align-items:center;gap:5px;color:#17262a}
+table.pbk{margin-top:18px}
 @page{size:A4 landscape;margin:9mm}
-@media print{.bar{display:none}.wrap{padding:0;max-width:none}tr{page-break-inside:avoid}thead{display:table-header-group}}
+@media print{.bar{display:none}table.pbk{break-before:page;page-break-before:always;margin-top:0}.wrap{padding:0;max-width:none}tr{page-break-inside:avoid}thead{display:table-header-group}}
 </style>
 </head>
 <body>
@@ -39,7 +47,7 @@ tr.grp td{background:#e3e3e3;font-weight:700;font-size:11.5px;letter-spacing:.04
   var app=document.getElementById('app');
   function es(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');}
   function nfmt(v){var n=Number(v);return isFinite(n)?n.toLocaleString('pt-BR',{maximumFractionDigits:3}):es(v);}
-  var d=null,raw=location.hash.slice(1);
+  var d=null,raw=location.hash.slice(1)||location.search.slice(1);
   try{
     if(raw.indexOf('t2=')===0){
       /* formato do botao nativo do Power BI: t2=data*NFs~grupo*guardar*origem*cr*descricao*un*qtd*nf*fornecedor~... */
@@ -57,18 +65,34 @@ tr.grp td{background:#e3e3e3;font-weight:700;font-size:11.5px;letter-spacing:.04
   }
   /* d = {g: data dos dados, n: NFs, r: [[grupo, guardar, origem, cr, descricao, un, qtd, nf, fornecedor]]} */
   var now=new Date(),hoje=('0'+now.getDate()).slice(-2)+'/'+('0'+(now.getMonth()+1)).slice(-2)+'/'+now.getFullYear()+' '+('0'+now.getHours()).slice(-2)+':'+('0'+now.getMinutes()).slice(-2);
-  var h='<div class="bar"><button id="prt">Imprimir</button><span>A janela de impressão abre sozinha. Se não abrir, clique em Imprimir ou tecle Ctrl+P.</span></div>';
-  h+='<div class="hd"><div><h1>Lista de transferência 30 → 20</h1><div class="sub">NF '+es(d.n)+' · '+d.r.length+' ite'+(d.r.length===1?'m':'ns')+'</div></div><div class="meta">Dados do Mega de '+es(d.g)+'<br>Impresso em '+hoje+'</div></div>';
-  h+='<table><thead><tr><th style="width:34px">OK</th><th>Guardar em</th><th>CR</th><th>Descrição</th><th>Un</th><th style="text-align:right">Qtd</th><th>NF</th><th>Fornecedor</th></tr></thead><tbody>';
-  var gp=null;
-  d.r.forEach(function(x){
-    if(x[0]!==gp){h+='<tr class="grp"><td colspan="8">'+es(x[0])+'</td></tr>';gp=x[0];}
-    var sem=!x[1]||x[1]==='SEM LOCAL';
-    h+='<tr><td><span class="box"></span></td><td class="loc'+(sem?' sem':'')+'">'+es(x[1]||'SEM LOCAL')+(x[2]?'<small>'+es(x[2])+'</small>':'')+'</td><td><b>'+es(x[3])+'</b></td><td>'+es(x[4])+'</td><td>'+es(x[5])+'</td><td class="n">'+nfmt(x[6])+'</td><td>'+es(x[7])+'</td><td>'+es(x[8])+'</td></tr>';
-  });
-  h+='</tbody></table><div class="ft">Conferente: ______________________________ &nbsp; Data: ____/____/______ &nbsp; Visto almox 20: ______________________</div>';
-  app.innerHTML=h;
-  document.getElementById('prt').onclick=function(){window.print();};
+  /* modo: 'rota' (agrupado por rua, como veio) ou 'nota' (agrupado por NF, rota dentro de cada nota) */
+  var S={ord:'rota',pb:false};
+  try{S.ord=localStorage.getItem('lt_ord')||'rota';S.pb=localStorage.getItem('lt_pb')==='1';}catch(e){}
+  d.r.forEach(function(x,i){x.i=i;});
+  function linha(x){var sem=!x[1]||x[1]==='SEM LOCAL';
+    return '<tr><td><span class="box"></span></td><td class="loc'+(sem?' sem':'')+'">'+es(x[1]||'SEM LOCAL')+(x[2]?'<small>'+es(x[2])+'</small>':'')+'</td><td><b>'+es(x[3])+'</b></td><td>'+es(x[4])+'</td><td>'+es(x[5])+'</td><td class="n">'+nfmt(x[6])+'</td><td>'+es(x[7])+'</td><td>'+es(x[8])+'</td></tr>';}
+  var FT='<div class="ft">Conferente: ______________________________ &nbsp; Data: ____/____/______ &nbsp; Visto almox 20: ______________________</div>';
+  function draw(){
+    var R=d.r.slice(),nota=S.ord==='nota';
+    if(nota){var cnt={};R.forEach(function(x){cnt[x[7]]=(cnt[x[7]]||0)+1;});R.sort(function(a,b){return String(a[7]).localeCompare(String(b[7]),'pt-BR',{numeric:true})||a.i-b.i;});}
+    var h='<div class="bar"><button id="prt">Imprimir</button><span class="lb">Organizar por</span><span class="seg"><button data-o="rota" class="'+(nota?'':'on')+'">Rota (rua)</button><button data-o="nota" class="'+(nota?'on':'')+'">Nota fiscal</button></span>'+(nota?'<label class="ck"><input type="checkbox" id="pb"'+(S.pb?' checked':'')+'> uma folha por nota</label>':'')+'<span>A janela de impressão abre sozinha. Se não abrir, clique em Imprimir ou tecle Ctrl+P.</span></div>';
+    h+='<div class="hd"><div><h1>Lista de transferência 30 → 20</h1><div class="sub">NF '+es(d.n)+' · '+d.r.length+' ite'+(d.r.length===1?'m':'ns')+(nota?' · por nota fiscal':' · por rota')+'</div></div><div class="meta">Dados do Mega de '+es(d.g)+'<br>Impresso em '+hoje+'</div></div>';
+    h+='<table><thead><tr><th style="width:34px">OK</th><th>Guardar em</th><th>CR</th><th>Descrição</th><th>Un</th><th style="text-align:right">Qtd</th><th>NF</th><th>Fornecedor</th></tr></thead>';
+    var gp=null,first=true,body='';
+    R.forEach(function(x){
+      var g=nota?'NF '+x[7]+' · '+x[8]+' · '+cnt[x[7]]+' ite'+(cnt[x[7]]===1?'m':'ns'):x[0];
+      if(g!==gp){
+        if(nota&&S.pb&&!first){h+='<tbody>'+body+'</tbody></table>'+FT+'<table class="pbk"><thead><tr><th style="width:34px">OK</th><th>Guardar em</th><th>CR</th><th>Descrição</th><th>Un</th><th style="text-align:right">Qtd</th><th>NF</th><th>Fornecedor</th></tr></thead>';body='';}
+        body+='<tr class="grp"><td colspan="8">'+es(g)+'</td></tr>';gp=g;first=false;}
+      body+=linha(x);
+    });
+    h+='<tbody>'+body+'</tbody></table>'+FT;
+    app.innerHTML=h;
+    document.getElementById('prt').onclick=function(){window.print();};
+    Array.prototype.forEach.call(document.querySelectorAll('[data-o]'),function(b){b.onclick=function(){S.ord=b.getAttribute('data-o');try{localStorage.setItem('lt_ord',S.ord);}catch(e){}draw();};});
+    var pb=document.getElementById('pb');if(pb)pb.onchange=function(){S.pb=pb.checked;try{localStorage.setItem('lt_pb',S.pb?'1':'0');}catch(e){}draw();};
+  }
+  draw();
   setTimeout(function(){try{window.print();}catch(e){}},400);
 })();
 </script>
